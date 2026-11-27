@@ -1,4 +1,263 @@
-<!-- ... existing code ... -->
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Voting Stand Terfavorit - Gelar Karya SDN 2 Liwa 2026/2027</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome untuk Ikon Ramah Lingkungan & Piala -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- Google Fonts: Inter & Fredoka -->
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Tone.js untuk Efek Suara Interaktif Tanpa File Eksternal -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Canvas Confetti untuk Efek Selebrasi -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #ecfdf5 0%, #f0fdf4 50%, #fefce8 100%);
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .font-display {
+            font-family: 'Fredoka', sans-serif;
+        }
+        .stand-card {
+            transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease;
+        }
+        .stand-card:active {
+            transform: scale(0.96);
+        }
+        @keyframes pulseSlow {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.03); }
+        }
+        .animate-pulse-slow {
+            animation: pulseSlow 3s infinite ease-in-out;
+        }
+        /* Custom scrollbar untuk layar PID */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #e2e8f0;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #10b981;
+            border-radius: 9999px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col text-slate-800 overflow-x-hidden">
+
+    <!-- HEADER UTAMA (PID HEADER) -->
+    <header class="bg-gradient-to-r from-emerald-800 via-green-700 to-teal-800 text-white shadow-xl border-b-4 border-amber-400 sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-col lg:flex-row items-center justify-between gap-4">
+            <!-- Identitas Sekolah & Acara -->
+            <div class="flex items-center gap-4 text-center sm:text-left">
+                <div class="w-16 h-16 sm:w-20 sm:h-20 bg-white/15 backdrop-blur-md rounded-2xl flex items-center justify-center border-2 border-amber-300 shadow-inner shrink-0">
+                    <i class="fa-solid fa-earth-asia text-3xl sm:text-4xl text-amber-300 animate-pulse-slow"></i>
+                </div>
+                <div>
+                    <div class="inline-flex items-center gap-2 bg-amber-400/20 border border-amber-300/40 text-amber-200 text-xs sm:text-sm font-bold px-3 py-0.5 rounded-full mb-1">
+                        <i class="fa-solid fa-leaf"></i>
+                        <span>GELAR KARYA SEMESTER GANJIL • TA 2026/2027</span>
+                    </div>
+                    <h1 class="font-display text-2xl sm:text-3xl lg:text-4xl font-bold tracking-wide text-white drop-shadow">
+                        SDN 2 LIWA
+                    </h1>
+                    <p class="text-emerald-100 text-sm sm:text-base font-medium">
+                        Tema: <span class="text-amber-300 font-bold">"Karya Kreatif, Bumi Lestari"</span> (Berbahan Bekas)
+                    </p>
+                </div>
+            </div>
+
+            <!-- Navigasi Mode Tampilan PID & Status Suara -->
+            <div class="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
+                <div class="bg-emerald-950/50 px-4 py-2 rounded-2xl border border-emerald-500/30 text-center">
+                    <span class="block text-[11px] uppercase tracking-wider text-emerald-200 font-semibold">Total Suara Masuk</span>
+                    <span id="totalVotesDisplay" class="font-display text-2xl font-bold text-amber-300">0</span>
+                </div>
+
+                <div class="flex bg-emerald-950/60 p-1.5 rounded-2xl border border-emerald-400/30">
+                    <button id="btnTabVote" onclick="switchTab('vote')" class="px-4 py-2.5 rounded-xl font-bold text-sm sm:text-base flex items-center gap-2 transition-all bg-amber-400 text-emerald-950 shadow-md">
+                        <i class="fa-solid fa-hand-pointer"></i>
+                        <span>Bilik Voting</span>
+                    </button>
+                    <button id="btnTabResults" onclick="switchTab('results')" class="px-4 py-2.5 rounded-xl font-bold text-sm sm:text-base flex items-center gap-2 transition-all text-white hover:bg-white/10">
+                        <i class="fa-solid fa-chart-column"></i>
+                        <span>Hasil Live</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- KONTEN UTAMA -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">
+
+        <!-- BAGIAN 1: BILIK VOTING (9 STAND) -->
+        <section id="sectionVote" class="space-y-6">
+            <!-- Banner Instruksi Pengunjung -->
+            <div class="bg-white/90 backdrop-blur border-2 border-emerald-200 rounded-3xl p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
+                <div class="flex items-center gap-3 text-center sm:text-left">
+                    <div class="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-2xl shrink-0">
+                        <i class="fa-solid fa-touchpad"></i>
+                    </div>
+                    <div>
+                        <h2 class="font-display text-xl sm:text-2xl font-bold text-emerald-900">
+                            Pilih Stand Terfavorit Pilihanmu!
+                        </h2>
+                        <p class="text-slate-600 text-sm sm:text-base">
+                            Sentuh kartu stand kelas di bawah ini untuk memberikan dukunganmu pada karya berbahan bekas.
+                        </p>
+                    </div>
+                </div>
+                <button id="btnSoundToggle" onclick="toggleSound()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm flex items-center gap-2 transition shrink-0">
+                    <i class="fa-solid fa-volume-high text-emerald-600"></i>
+                    <span>Suara Aktif</span>
+                </button>
+            </div>
+
+            <!-- Grid 9 Kartu Stand -->
+            <div id="standsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
+                <!-- Kartu Stand akan dirender melalui JavaScript -->
+            </div>
+        </section>
+
+        <!-- BAGIAN 2: HASIL LIVE / LEADERBOARD -->
+        <section id="sectionResults" class="hidden space-y-6">
+            <div class="bg-white rounded-3xl p-6 shadow-lg border-2 border-emerald-200">
+                <div class="flex flex-col sm:flex-row items-center justify-between gap-4 border-b border-slate-100 pb-4 mb-6">
+                    <div>
+                        <span class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-700 bg-emerald-100 px-3 py-1 rounded-full mb-1">
+                            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
+                            Perolehan Suara Langsung (Real-Time Online)
+                        </span>
+                        <h2 class="font-display text-2xl sm:text-3xl font-bold text-slate-800">
+                            Klasemen Stand Terfavorit SDN 2 Liwa
+                        </h2>
+                    </div>
+                    <button onclick="switchTab('vote')" class="px-5 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-md flex items-center gap-2 transition">
+                        <i class="fa-solid fa-arrow-left"></i>
+                        <span>Kembali ke Voting</span>
+                    </button>
+                </div>
+
+                <!-- Podium 3 Besar -->
+                <div id="topThreePodium" class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+                    <!-- Podium diisi otomatis oleh JS -->
+                </div>
+
+                <!-- Grafik Batang Semua Stand -->
+                <div id="leaderboardList" class="space-y-4">
+                    <!-- Daftar peringkat semua 9 stand diisi otomatis oleh JS -->
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- FOOTER & TOMBOL PANEL PANITIA -->
+    <footer class="bg-white/80 border-t border-emerald-200 py-4 px-6 mt-8">
+        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-sm text-slate-600">
+            <div class="flex items-center gap-2 font-medium">
+                <i class="fa-solid fa-seedling text-emerald-600"></i>
+                <span>Panitia Gelar Karya SDN 2 Liwa • Semester Ganjil 2026/2027</span>
+            </div>
+            <div class="flex items-center gap-3">
+                <button onclick="openAdminModal()" class="px-3.5 py-1.5 rounded-xl bg-slate-200/80 hover:bg-slate-300 text-slate-700 font-semibold text-xs flex items-center gap-1.5 transition">
+                    <i class="fa-solid fa-gear"></i>
+                    <span>Panel Panitia</span>
+                </button>
+            </div>
+        </div>
+    </footer>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 1: KONFIRMASI PILIHAN STAND                                     -->
+    <!-- ===================================================================== -->
+    <div id="confirmModal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border-4 border-emerald-400 text-center transform transition-all">
+            <div id="modalIconContainer" class="w-20 h-20 mx-auto rounded-3xl bg-emerald-100 text-emerald-600 flex items-center justify-center text-4xl mb-4 shadow-inner">
+                <i class="fa-solid fa-award"></i>
+            </div>
+            <p class="text-sm font-bold uppercase tracking-wider text-emerald-600 mb-1">Konfirmasi Pilihan Anda</p>
+            <h3 id="modalStandName" class="font-display text-3xl font-bold text-slate-800 mb-2">Stand Kelas 1</h3>
+            <p id="modalStandDesc" class="text-slate-600 text-sm sm:text-base mb-6">
+                Apakah Anda yakin ingin memilih stand ini sebagai Stand Terfavorit?
+            </p>
+            <div class="grid grid-cols-2 gap-3">
+                <button onclick="closeConfirmModal()" class="py-3.5 px-4 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-base transition">
+                    <i class="fa-solid fa-xmark mr-1"></i> Batal
+                </button>
+                <button onclick="submitVote()" class="py-3.5 px-4 rounded-2xl bg-gradient-to-r from-emerald-600 to-green-600 hover:from-emerald-700 hover:to-green-700 text-white font-bold text-base shadow-lg shadow-emerald-600/30 transition">
+                    <i class="fa-solid fa-check mr-1"></i> Ya, Pilih!
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 2: SUKSES VOTING (OTOMATIS TERTUTUP UNTUK ANTREAN BERIKUTNYA)    -->
+    <!-- ===================================================================== -->
+    <div id="thankYouModal" class="fixed inset-0 bg-emerald-950/80 backdrop-blur-md z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-8 shadow-2xl border-4 border-amber-400 text-center">
+            <div class="w-24 h-24 mx-auto rounded-full bg-amber-100 text-amber-500 flex items-center justify-center text-5xl mb-4 animate-bounce">
+                <i class="fa-solid fa-heart"></i>
+            </div>
+            <h3 class="font-display text-3xl font-bold text-emerald-900 mb-2">
+                Terima Kasih!
+            </h3>
+            <p class="text-slate-600 text-base mb-4">
+                Suara Anda untuk <span id="votedStandTitle" class="font-bold text-emerald-700">Stand Kelas</span> berhasil dicatat secara online.
+            </p>
+            <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3 text-xs text-emerald-800 font-medium mb-4">
+                "Karya Kreatif, Bumi Lestari — Bersama Menjaga Lingkungan SDN 2 Liwa"
+            </div>
+            <!-- Progress Bar Otomatis Reset Layar PID -->
+            <div class="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
+                <div id="autoCloseBar" class="bg-emerald-600 h-full w-full transition-all duration-[2500ms] ease-linear"></div>
+            </div>
+            <p class="text-xs text-slate-400 mt-2">Layar otomatis siap untuk pemilih berikutnya...</p>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 3: PANEL PANITIA (PIN: 2026)                                    -->
+    <!-- ===================================================================== -->
+    <div id="adminModal" class="fixed inset-0 bg-slate-900/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-7 shadow-2xl border-2 border-slate-200">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-4 mb-5">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                        <i class="fa-solid fa-shield-halved"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-display text-xl font-bold text-slate-800">Panel Panitia Gelar Karya</h3>
+                        <p class="text-xs text-slate-500">Pengaturan Layar PID, Ekspor Google Sheets & Reset Suara</p>
+                    </div>
+                </div>
+                <button onclick="closeAdminModal()" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <!-- Form PIN Keamanan -->
+            <div id="adminLockScreen" class="space-y-4">
+                <p class="text-sm text-slate-600">Masukkan PIN Panitia untuk membuka pengaturan (Default PIN: <span class="font-mono font-bold text-emerald-700">2026</span>):</p>
+                <div class="flex gap-2">
+                    <input type="password" id="adminPinInput" maxlength="6" placeholder="Masukkan PIN..." class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-emerald-500 focus:outline-none text-center font-mono text-xl tracking-widest">
+                    <button onclick="verifyAdminPin()" class="px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold transition">
+                        Buka
+                    </button>
+                </div>
+                <p id="pinErrorMsg" class="text-xs text-red-600 font-semibold hidden">PIN salah! Silakan coba lagi.</p>
+            </div>
+
             <!-- Konten Admin Setelah Terbuka -->
             <div id="adminControls" class="hidden space-y-5">
                 <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4">
@@ -28,7 +287,28 @@
                 </div>
 
                 <div class="border-t border-slate-200 pt-4">
-<!-- ... existing code ... -->
+                    <h4 class="text-xs font-bold uppercase tracking-wider text-red-600 mb-2">Zona Berbahaya</h4>
+                    <div id="resetConfirmArea">
+                        <button onclick="showResetConfirmation()" class="w-full py-3 px-4 bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 font-bold rounded-xl flex items-center justify-center gap-2 transition">
+                            <i class="fa-solid fa-rotate-left"></i>
+                            <span>Reset Semua Perolehan Suara ke 0</span>
+                        </button>
+                    </div>
+                    <div id="resetFinalAction" class="hidden bg-red-50 border border-red-300 rounded-xl p-3 text-center space-y-2">
+                        <p class="text-xs font-bold text-red-800">Yakin ingin menghapus semua suara di seluruh perangkat?</p>
+                        <div class="flex gap-2 justify-center">
+                            <button onclick="cancelReset()" class="px-4 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-bold text-slate-700">Batal</button>
+                            <button onclick="executeResetVotes()" class="px-4 py-1.5 bg-red-600 text-white rounded-lg text-xs font-bold">Ya, Hapus Semua</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- LOGIKA APLIKASI JAVASCRIPT & SINKRONISASI CLOUD REAL-TIME              -->
+    <!-- ===================================================================== -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
@@ -222,7 +502,8 @@
 
                 renderStandsGrid();
                 updateTotalVotes();
-                if (!document.getElementById('sectionResults').classList.contains('hidden')) {
+                const sectionResultsEl = document.getElementById('sectionResults');
+                if (sectionResultsEl && !sectionResultsEl.classList.contains('hidden')) {
                     renderLeaderboard();
                 }
                 updateCloudStatus('Live Online', 'bg-emerald-200 text-emerald-900');
@@ -276,6 +557,7 @@
         // =========================================================================
         function renderStandsGrid() {
             const grid = document.getElementById('standsGrid');
+            if (!grid) return;
             grid.innerHTML = '';
 
             stands.forEach((stand, index) => {
@@ -368,7 +650,8 @@
             stands[standIndex].votes += 1;
             updateTotalVotes();
             renderStandsGrid();
-            if (!document.getElementById('sectionResults').classList.contains('hidden')) {
+            const sectionResultsEl = document.getElementById('sectionResults');
+            if (sectionResultsEl && !sectionResultsEl.classList.contains('hidden')) {
                 renderLeaderboard();
             }
 
@@ -435,7 +718,10 @@
 
         function updateTotalVotes() {
             const total = stands.reduce((sum, stand) => sum + stand.votes, 0);
-            document.getElementById('totalVotesDisplay').textContent = total.toLocaleString('id-ID');
+            const totalEl = document.getElementById('totalVotesDisplay');
+            if (totalEl) {
+                totalEl.textContent = total.toLocaleString('id-ID');
+            }
         }
 
         // =========================================================================
@@ -673,8 +959,12 @@
         window.closeConfirmModal = closeConfirmModal;
         window.submitVote = submitVote;
 
-        // Jalankan aplikasi saat halaman siap
-        window.addEventListener('DOMContentLoaded', initApp);
+        // Jalankan aplikasi setelah seluruh elemen DOM selesai dimuat
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initApp);
+        } else {
+            initApp();
+        }
     </script>
 </body>
 </html>
