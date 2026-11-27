@@ -38,7 +38,6 @@
         .animate-pulse-slow {
             animation: pulseSlow 3s infinite ease-in-out;
         }
-        /* Custom scrollbar untuk layar PID */
         ::-webkit-scrollbar {
             width: 8px;
         }
@@ -266,17 +265,23 @@
                         <h4 class="font-bold text-emerald-800 text-sm">Status Sinkronisasi Live Online</h4>
                         <span id="cloudStatusBadge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-200 text-amber-900">Memeriksa...</span>
                     </div>
-                    <p class="text-xs text-emerald-700">Perolehan suara tersinkronisasi secara real-time ke seluruh perangkat. ID Sesi: <span id="displayAppId" class="font-mono font-bold"></span></p>
+                    <p id="cloudDiagnosticMsg" class="text-xs text-emerald-700">ID Sesi: <span id="displayAppId" class="font-mono font-bold"></span></p>
                 </div>
 
                 <!-- Pengaturan Koneksi Online Mandiri (Jika Di-host di GitHub Pages) -->
-                <div id="externalCloudConfigBox" class="hidden bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-2">
-                    <h4 class="font-bold text-amber-900 text-xs uppercase tracking-wider">Konfigurasi Server Online (GitHub Pages)</h4>
-                    <p class="text-xs text-amber-800">Agar voting tersinkronisasi antar perangkat di GitHub Pages, tempelkan objek JSON konfigurasi Firebase proyek Anda di bawah ini lalu klik Simpan:</p>
-                    <textarea id="firebaseConfigInput" rows="3" placeholder='{"apiKey":"...","authDomain":"...","projectId":"..."}' class="w-full p-2.5 rounded-xl border border-amber-300 text-xs font-mono focus:outline-none focus:border-emerald-500"></textarea>
-                    <button onclick="saveCustomFirebaseConfig()" class="w-full py-2 px-3 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-xl text-xs transition">
-                        Simpan & Hubungkan Server Online
-                    </button>
+                <div id="externalCloudConfigBox" class="bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-2">
+                    <h4 class="font-bold text-amber-900 text-xs uppercase tracking-wider">Konfigurasi Server Online (Firebase)</h4>
+                    <p class="text-xs text-amber-800">Tempelkan kode <code>firebaseConfig</code> dari Firebase Console di bawah ini agar suara tersimpan online dan live di semua perangkat:</p>
+                    <textarea id="firebaseConfigInput" rows="4" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","storageBucket":"...","messagingSenderId":"...","appId":"..."}' class="w-full p-2.5 rounded-xl border border-amber-300 text-xs font-mono focus:outline-none focus:border-emerald-500"></textarea>
+                    <p id="configSaveFeedback" class="text-xs font-bold hidden"></p>
+                    <div class="flex gap-2">
+                        <button onclick="saveCustomFirebaseConfig()" class="flex-1 py-2 px-3 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-xl text-xs transition">
+                            Simpan & Hubungkan Online
+                        </button>
+                        <button onclick="copyShareableLiveLink()" class="py-2 px-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs transition">
+                            Salin Link Live HP
+                        </button>
+                    </div>
                 </div>
 
                 <!-- Ekspor & Tampilan -->
@@ -326,17 +331,17 @@
         import { getFirestore, doc, setDoc, onSnapshot, collection, increment } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         // =========================================================================
-        // KONFIGURASI FIREBASE (Isi di sini jika di-host di GitHub Pages agar otomatis aktif)
+        // KONFIGURASI FIREBASE PERMANEN (Tempel objek { ... } di sini untuk GitHub)
         // =========================================================================
         const EXTERNAL_FIREBASE_CONFIG = {
-    apiKey: "AIzaSyCcsoil0Wpli8lSHehGxwWcGdrz3sjeR5k",
-    authDomain: "voting-sdn2liwa.firebaseapp.com",
-    databaseURL: "https://voting-sdn2liwa-default-rtdb.asia-southeast1.firebasedatabase.app",
-    projectId: "voting-sdn2liwa",
-    storageBucket: "voting-sdn2liwa.firebasestorage.app",
-    messagingSenderId: "874727705784",
-    appId: "1:874727705784:web:21f367541f02726d95384d"
-  };
+  apiKey: "AIzaSyCcsoil0Wpli8lSHehGxwWcGdrz3sjeR5k",
+  authDomain: "voting-sdn2liwa.firebaseapp.com",
+  databaseURL: "https://voting-sdn2liwa-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "voting-sdn2liwa",
+  storageBucket: "voting-sdn2liwa.firebasestorage.app",
+  messagingSenderId: "874727705784",
+  appId: "1:874727705784:web:21f367541f02726d95384d"
+};
 
         // =========================================================================
         // DATA AWAL 9 STAND PAMERAN GELAR KARYA SDN 2 LIWA
@@ -455,8 +460,12 @@
             }
         ];
 
+        // Kunci Penyimpanan Cadangan Lokal (Agar tidak hilang saat di-refresh)
+        const LOCAL_VOTES_KEY = 'sdn2liwa_votes_backup_2026';
+        const LOCAL_FB_CONFIG_KEY = 'sdn2liwa_firebase_cfg_2026';
+
         // State Aplikasi
-        let stands = JSON.parse(JSON.stringify(initialStandsData));
+        let stands = loadLocalVotesBackup();
         let selectedStandId = null;
         let soundEnabled = true;
         let autoCloseTimeout = null;
@@ -465,9 +474,52 @@
         let currentUser = null;
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'sdn2liwa-gelarkarya-2026';
 
+        function loadLocalVotesBackup() {
+            try {
+                const raw = localStorage.getItem(LOCAL_VOTES_KEY);
+                if (raw) {
+                    const saved = JSON.parse(raw);
+                    return initialStandsData.map(item => ({
+                        ...item,
+                        votes: typeof saved[item.id] === 'number' ? saved[item.id] : 0
+                    }));
+                }
+            } catch (e) {}
+            return JSON.parse(JSON.stringify(initialStandsData));
+        }
+
+        function saveLocalVotesBackup() {
+            try {
+                const map = {};
+                stands.forEach(s => { map[s.id] = s.votes; });
+                localStorage.setItem(LOCAL_VOTES_KEY, JSON.stringify(map));
+            } catch (e) {}
+        }
+
         // =========================================================================
         // INISIALISASI CLOUD REAL-TIME & AUTENTIKASI
         // =========================================================================
+        function parseFlexibleFirebaseConfig(rawText) {
+            if (!rawText) return null;
+            let cleaned = rawText.trim();
+            // Ambil bagian dalam kurung kurawal jika user menempelkan seluruh const firebaseConfig = { ... };
+            const firstBrace = cleaned.indexOf('{');
+            const lastBrace = cleaned.lastIndexOf('}');
+            if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
+                cleaned = cleaned.substring(firstBrace, lastBrace + 1);
+            }
+            try {
+                return JSON.parse(cleaned);
+            } catch (e) {
+                // Ubah key JS tanpa tanda kutip (apiKey: "...") menjadi JSON valid ("apiKey": "...")
+                const jsonified = cleaned
+                    .replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":')
+                    .replace(/'/g, '"')
+                    .replace(/,\s*}/g, '}');
+                return JSON.parse(jsonified);
+            }
+        }
+
         function resolveFirebaseConfig() {
             if (typeof __firebase_config !== 'undefined' && __firebase_config) {
                 return JSON.parse(__firebase_config);
@@ -479,9 +531,17 @@
             const configParam = urlParams.get('fb');
             if (configParam) {
                 try {
-                    return JSON.parse(decodeURIComponent(configParam));
+                    const parsed = JSON.parse(decodeURIComponent(configParam));
+                    localStorage.setItem(LOCAL_FB_CONFIG_KEY, JSON.stringify(parsed));
+                    return parsed;
                 } catch (e) {}
             }
+            try {
+                const storedCfg = localStorage.getItem(LOCAL_FB_CONFIG_KEY);
+                if (storedCfg) {
+                    return JSON.parse(storedCfg);
+                }
+            } catch (e) {}
             return null;
         }
 
@@ -495,10 +555,13 @@
             const firebaseConfig = resolveFirebaseConfig();
 
             if (!firebaseConfig) {
-                updateCloudStatus('Mode Lokal Perangkat', 'bg-amber-200 text-amber-900');
-                const extBox = document.getElementById('externalCloudConfigBox');
-                if (extBox) extBox.classList.remove('hidden');
+                updateCloudStatus('Mode Lokal (Belum Terhubung Online)', 'bg-amber-200 text-amber-900', 'Server Firebase belum dikonfigurasi. Buka Panel Panitia untuk menempelkan konfigurasi Firebase agar suara live di semua perangkat.');
                 return;
+            }
+
+            const cfgInput = document.getElementById('firebaseConfigInput');
+            if (cfgInput) {
+                cfgInput.value = JSON.stringify(firebaseConfig, null, 2);
             }
 
             try {
@@ -517,11 +580,12 @@
                 subscribeToLiveVotes();
             } catch (e) {
                 console.error("Gagal menghubungkan sinkronisasi online:", e);
-                updateCloudStatus('Koneksi Terputus', 'bg-red-200 text-red-900');
+                const errCode = e && e.code ? e.code : 'auth-error';
+                updateCloudStatus('Gagal Login Firebase', 'bg-red-200 text-red-900', `Pastikan Authentication -> Anonymous sudah diaktifkan di Firebase Console (${errCode}).`);
             }
         }
 
-        function updateCloudStatus(text, classes) {
+        function updateCloudStatus(text, classes, diagnosticText = '') {
             const badge = document.getElementById('cloudStatusBadge');
             if (badge) {
                 badge.textContent = text;
@@ -532,22 +596,50 @@
                 footerBadge.textContent = text;
                 footerBadge.className = `text-xs font-semibold px-2.5 py-1 rounded-full ${classes}`;
             }
+            const diagEl = document.getElementById('cloudDiagnosticMsg');
+            if (diagEl && diagnosticText) {
+                diagEl.textContent = diagnosticText;
+            }
         }
 
         function saveCustomFirebaseConfig() {
             const raw = document.getElementById('firebaseConfigInput').value.trim();
+            const feedbackEl = document.getElementById('configSaveFeedback');
             if (!raw) return;
             try {
-                const parsed = JSON.parse(raw);
+                const parsed = parseFlexibleFirebaseConfig(raw);
+                if (!parsed || !parsed.apiKey || !parsed.projectId) {
+                    throw new Error('Data apiKey atau projectId tidak ditemukan.');
+                }
+                localStorage.setItem(LOCAL_FB_CONFIG_KEY, JSON.stringify(parsed));
                 const encoded = encodeURIComponent(JSON.stringify(parsed));
                 const nextUrl = `${window.location.pathname}?fb=${encoded}`;
                 window.location.href = nextUrl;
             } catch (e) {
-                const errEl = document.getElementById('pinErrorMsg');
-                if (errEl) {
-                    errEl.textContent = 'Format JSON konfigurasi tidak valid.';
-                    errEl.classList.remove('hidden');
+                if (feedbackEl) {
+                    feedbackEl.textContent = 'Format konfigurasi salah. Salin seluruh bagian const firebaseConfig = { ... } dari Firebase Console.';
+                    feedbackEl.className = 'text-xs font-bold text-red-600 block';
                 }
+            }
+        }
+
+        function copyShareableLiveLink() {
+            const feedbackEl = document.getElementById('configSaveFeedback');
+            const cfg = resolveFirebaseConfig();
+            let shareUrl = window.location.href;
+            if (cfg && !window.location.search.includes('fb=')) {
+                shareUrl = `${window.location.origin}${window.location.pathname}?fb=${encodeURIComponent(JSON.stringify(cfg))}`;
+            }
+            const tempArea = document.createElement('textarea');
+            tempArea.value = shareUrl;
+            document.body.appendChild(tempArea);
+            tempArea.select();
+            try { document.execCommand('copy'); } catch (e) {}
+            document.body.removeChild(tempArea);
+
+            if (feedbackEl) {
+                feedbackEl.textContent = 'Tautan Live Online berhasil disalin! Bagikan link ini ke perangkat lain/HP.';
+                feedbackEl.className = 'text-xs font-bold text-emerald-700 block';
             }
         }
 
@@ -567,16 +659,17 @@
                     votes: cloudVotes[item.id] !== undefined ? cloudVotes[item.id] : 0
                 }));
 
+                saveLocalVotesBackup();
                 renderStandsGrid();
                 updateTotalVotes();
                 const sectionResultsEl = document.getElementById('sectionResults');
                 if (sectionResultsEl && !sectionResultsEl.classList.contains('hidden')) {
                     renderLeaderboard();
                 }
-                updateCloudStatus('Live Online', 'bg-emerald-200 text-emerald-900');
+                updateCloudStatus('Live Online', 'bg-emerald-200 text-emerald-900', `Terhubung real-time ke server proyek Firebase. ID Sesi: ${appId}`);
             }, (error) => {
                 console.error("Kesalahan listener real-time:", error);
-                updateCloudStatus('Gangguan Sinkronisasi', 'bg-red-200 text-red-900');
+                updateCloudStatus('Izin Database Ditolak', 'bg-red-200 text-red-900', 'Firestore Rules belum mengizinkan akses tulis/baca. Atur Firestore Database ke Test Mode atau izinkan read, write.');
             });
         }
 
@@ -713,8 +806,9 @@
 
             const votedName = stands[standIndex].name;
 
-            // Pembaruan optimistik di layar lokal
+            // Pembaruan optimistik di layar lokal + simpan ke localStorage agar aman saat refresh
             stands[standIndex].votes += 1;
+            saveLocalVotesBackup();
             updateTotalVotes();
             renderStandsGrid();
             const sectionResultsEl = document.getElementById('sectionResults');
@@ -733,6 +827,7 @@
                     }, { merge: true });
                 } catch (err) {
                     console.error("Gagal mengirim suara ke cloud:", err);
+                    updateCloudStatus('Gagal Kirim ke Server', 'bg-red-200 text-red-900', 'Suara tersimpan di perangkat ini, namun ditolak oleh server Firestore. Periksa Firestore Rules di Firebase Console.');
                 }
             }
 
@@ -750,20 +845,17 @@
             const thankYouModal = document.getElementById('thankYouModal');
             const progressBar = document.getElementById('autoCloseBar');
             
-            // Reset animasi progress bar
             progressBar.style.transition = 'none';
             progressBar.style.width = '100%';
             
             thankYouModal.classList.remove('hidden');
             thankYouModal.classList.add('flex');
 
-            // Jalankan animasi menyusut
             setTimeout(() => {
                 progressBar.style.transition = 'width 2500ms linear';
                 progressBar.style.width = '0%';
             }, 50);
 
-            // Tutup otomatis setelah 2.5 detik agar layar PID siap digunakan pemilih berikutnya
             clearTimeout(autoCloseTimeout);
             autoCloseTimeout = setTimeout(() => {
                 thankYouModal.classList.add('hidden');
@@ -822,7 +914,6 @@
             const totalVotes = stands.reduce((sum, s) => sum + s.votes, 0);
             const sortedStands = [...stands].sort((a, b) => b.votes - a.votes);
 
-            // 1. Render Podium 3 Besar
             const podiumContainer = document.getElementById('topThreePodium');
             podiumContainer.innerHTML = '';
 
@@ -851,7 +942,6 @@
                 `;
             }
 
-            // 2. Render Semua Daftar Peringkat
             const listContainer = document.getElementById('leaderboardList');
             listContainer.innerHTML = '';
 
@@ -931,6 +1021,7 @@
 
         async function executeResetVotes() {
             stands = stands.map(s => ({ ...s, votes: 0 }));
+            saveLocalVotesBackup();
             updateTotalVotes();
             renderStandsGrid();
             renderLeaderboard();
@@ -1028,6 +1119,7 @@
         window.closeConfirmModal = closeConfirmModal;
         window.submitVote = submitVote;
         window.saveCustomFirebaseConfig = saveCustomFirebaseConfig;
+        window.copyShareableLiveLink = copyShareableLiveLink;
 
         // Jalankan aplikasi setelah seluruh elemen DOM selesai dimuat
         if (document.readyState === 'loading') {
