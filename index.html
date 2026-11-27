@@ -169,6 +169,7 @@
                 <span>Panitia Gelar Karya SDN 2 Liwa • Semester Ganjil 2026/2027</span>
             </div>
             <div class="flex items-center gap-3">
+                <span id="footerSyncBadge" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">Memuat koneksi...</span>
                 <button onclick="openAdminModal()" class="px-3.5 py-1.5 rounded-xl bg-slate-200/80 hover:bg-slate-300 text-slate-700 font-semibold text-xs flex items-center gap-1.5 transition">
                     <i class="fa-solid fa-gear"></i>
                     <span>Panel Panitia</span>
@@ -213,7 +214,7 @@
                 Terima Kasih!
             </h3>
             <p class="text-slate-600 text-base mb-4">
-                Suara Anda untuk <span id="votedStandTitle" class="font-bold text-emerald-700">Stand Kelas</span> berhasil dicatat secara online.
+                Suara Anda untuk <span id="votedStandTitle" class="font-bold text-emerald-700">Stand Kelas</span> berhasil dicatat.
             </p>
             <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3 text-xs text-emerald-800 font-medium mb-4">
                 "Karya Kreatif, Bumi Lestari — Bersama Menjaga Lingkungan SDN 2 Liwa"
@@ -229,8 +230,8 @@
     <!-- ===================================================================== -->
     <!-- MODAL 3: PANEL PANITIA (PIN: 2026)                                    -->
     <!-- ===================================================================== -->
-    <div id="adminModal" class="fixed inset-0 bg-slate-900/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
-        <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-7 shadow-2xl border-2 border-slate-200">
+    <div id="adminModal" class="fixed inset-0 bg-slate-900/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-7 shadow-2xl border-2 border-slate-200 my-auto">
             <div class="flex items-center justify-between border-b border-slate-100 pb-4 mb-5">
                 <div class="flex items-center gap-2.5">
                     <div class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
@@ -238,7 +239,7 @@
                     </div>
                     <div>
                         <h3 class="font-display text-xl font-bold text-slate-800">Panel Panitia Gelar Karya</h3>
-                        <p class="text-xs text-slate-500">Pengaturan Layar PID, Ekspor Google Sheets & Reset Suara</p>
+                        <p class="text-xs text-slate-500">Pengaturan Layar PID, Ekspor Google Sheets & Sinkronisasi</p>
                     </div>
                 </div>
                 <button onclick="closeAdminModal()" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center">
@@ -263,9 +264,19 @@
                 <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4">
                     <div class="flex items-center justify-between mb-1">
                         <h4 class="font-bold text-emerald-800 text-sm">Status Sinkronisasi Live Online</h4>
-                        <span id="cloudStatusBadge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-200 text-emerald-900">Terhubung</span>
+                        <span id="cloudStatusBadge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-200 text-amber-900">Memeriksa...</span>
                     </div>
-                    <p class="text-xs text-emerald-700">Perolehan suara tersinkronisasi secara real-time ke seluruh perangkat yang membuka aplikasi ini. ID Sesi: <span id="displayAppId" class="font-mono font-bold"></span></p>
+                    <p class="text-xs text-emerald-700">Perolehan suara tersinkronisasi secara real-time ke seluruh perangkat. ID Sesi: <span id="displayAppId" class="font-mono font-bold"></span></p>
+                </div>
+
+                <!-- Pengaturan Koneksi Online Mandiri (Jika Di-host di GitHub Pages) -->
+                <div id="externalCloudConfigBox" class="hidden bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-2">
+                    <h4 class="font-bold text-amber-900 text-xs uppercase tracking-wider">Konfigurasi Server Online (GitHub Pages)</h4>
+                    <p class="text-xs text-amber-800">Agar voting tersinkronisasi antar perangkat di GitHub Pages, tempelkan objek JSON konfigurasi Firebase proyek Anda di bawah ini lalu klik Simpan:</p>
+                    <textarea id="firebaseConfigInput" rows="3" placeholder='{"apiKey":"...","authDomain":"...","projectId":"..."}' class="w-full p-2.5 rounded-xl border border-amber-300 text-xs font-mono focus:outline-none focus:border-emerald-500"></textarea>
+                    <button onclick="saveCustomFirebaseConfig()" class="w-full py-2 px-3 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-xl text-xs transition">
+                        Simpan & Hubungkan Server Online
+                    </button>
                 </div>
 
                 <!-- Ekspor & Tampilan -->
@@ -313,6 +324,11 @@
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
         import { getFirestore, doc, setDoc, onSnapshot, collection, increment } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // =========================================================================
+        // KONFIGURASI FIREBASE (Isi di sini jika di-host di GitHub Pages agar otomatis aktif)
+        // =========================================================================
+        const EXTERNAL_FIREBASE_CONFIG = null;
 
         // =========================================================================
         // DATA AWAL 9 STAND PAMERAN GELAR KARYA SDN 2 LIWA
@@ -444,6 +460,23 @@
         // =========================================================================
         // INISIALISASI CLOUD REAL-TIME & AUTENTIKASI
         // =========================================================================
+        function resolveFirebaseConfig() {
+            if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+                return JSON.parse(__firebase_config);
+            }
+            if (EXTERNAL_FIREBASE_CONFIG) {
+                return EXTERNAL_FIREBASE_CONFIG;
+            }
+            const urlParams = new URLSearchParams(window.location.search);
+            const configParam = urlParams.get('fb');
+            if (configParam) {
+                try {
+                    return JSON.parse(decodeURIComponent(configParam));
+                } catch (e) {}
+            }
+            return null;
+        }
+
         async function initApp() {
             renderStandsGrid();
             updateTotalVotes();
@@ -451,25 +484,29 @@
             const appIdEl = document.getElementById('displayAppId');
             if (appIdEl) appIdEl.textContent = appId;
 
+            const firebaseConfig = resolveFirebaseConfig();
+
+            if (!firebaseConfig) {
+                updateCloudStatus('Mode Lokal Perangkat', 'bg-amber-200 text-amber-900');
+                const extBox = document.getElementById('externalCloudConfigBox');
+                if (extBox) extBox.classList.remove('hidden');
+                return;
+            }
+
             try {
-                if (typeof __firebase_config !== 'undefined') {
-                    const firebaseConfig = JSON.parse(__firebase_config);
-                    const app = initializeApp(firebaseConfig);
-                    db = getFirestore(app);
-                    auth = getAuth(app);
+                const app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
 
-                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                        const cred = await signInWithCustomToken(auth, __initial_auth_token);
-                        currentUser = cred.user;
-                    } else {
-                        const cred = await signInAnonymously(auth);
-                        currentUser = cred.user;
-                    }
-
-                    subscribeToLiveVotes();
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    const cred = await signInWithCustomToken(auth, __initial_auth_token);
+                    currentUser = cred.user;
                 } else {
-                    updateCloudStatus('Mode Offline', 'bg-amber-200 text-amber-900');
+                    const cred = await signInAnonymously(auth);
+                    currentUser = cred.user;
                 }
+
+                subscribeToLiveVotes();
             } catch (e) {
                 console.error("Gagal menghubungkan sinkronisasi online:", e);
                 updateCloudStatus('Koneksi Terputus', 'bg-red-200 text-red-900');
@@ -481,6 +518,28 @@
             if (badge) {
                 badge.textContent = text;
                 badge.className = `text-xs font-bold px-2.5 py-0.5 rounded-full ${classes}`;
+            }
+            const footerBadge = document.getElementById('footerSyncBadge');
+            if (footerBadge) {
+                footerBadge.textContent = text;
+                footerBadge.className = `text-xs font-semibold px-2.5 py-1 rounded-full ${classes}`;
+            }
+        }
+
+        function saveCustomFirebaseConfig() {
+            const raw = document.getElementById('firebaseConfigInput').value.trim();
+            if (!raw) return;
+            try {
+                const parsed = JSON.parse(raw);
+                const encoded = encodeURIComponent(JSON.stringify(parsed));
+                const nextUrl = `${window.location.pathname}?fb=${encoded}`;
+                window.location.href = nextUrl;
+            } catch (e) {
+                const errEl = document.getElementById('pinErrorMsg');
+                if (errEl) {
+                    errEl.textContent = 'Format JSON konfigurasi tidak valid.';
+                    errEl.classList.remove('hidden');
+                }
             }
         }
 
@@ -655,7 +714,7 @@
                 renderLeaderboard();
             }
 
-            // Kirim penambahan suara secara atomik ke server online agar semua perangkat langsung ter-update
+            // Kirim penambahan suara secara atomik ke server online
             if (db && currentUser) {
                 try {
                     const standDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'stand_votes', targetId);
@@ -846,7 +905,9 @@
                 document.getElementById('adminLockScreen').classList.add('hidden');
                 document.getElementById('adminControls').classList.remove('hidden');
             } else {
-                document.getElementById('pinErrorMsg').classList.remove('hidden');
+                const errEl = document.getElementById('pinErrorMsg');
+                errEl.textContent = 'PIN salah! Silakan coba lagi.';
+                errEl.classList.remove('hidden');
             }
         }
 
@@ -958,6 +1019,7 @@
         window.openConfirmModal = openConfirmModal;
         window.closeConfirmModal = closeConfirmModal;
         window.submitVote = submitVote;
+        window.saveCustomFirebaseConfig = saveCustomFirebaseConfig;
 
         // Jalankan aplikasi setelah seluruh elemen DOM selesai dimuat
         if (document.readyState === 'loading') {
